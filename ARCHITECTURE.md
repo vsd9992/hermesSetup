@@ -1,7 +1,7 @@
 # Hermes hybrid AI system — architecture baseline
 
 **Date:** 2026-12-08  
-**Status:** Starting concept accepted; detailed specifications and implementation pending.  
+**Status:** Starting concept and Phase 1 memory specification approved; Phase 2 next; implementation pending.  
 **Scope:** Local-first orchestration, online specialists, global/project memory, skills, context management, durable task state and recovery.  
 **Authority:** This document is the canonical design baseline for further planning. It supersedes conflicting planning proposals in CHAT-SUMMARY.md, but does not supersede measured runtime facts in README.md. Proposed starting values and examples below are not final implementation settings.
 
@@ -71,6 +71,8 @@ Project-specific profiles are exceptions: reuse global profiles with project ins
 
 ## 5. Global and project memory
 
+**Phase 1 approved: Option B (adaptive minimum scaffold with modular expansion).** See [MEMORY-SPECIFICATION.md](MEMORY-SPECIFICATION.md) for the governing detailed memory contract, including automatic adoption, retrieval, checkpoints, write permissions and archive rules. The logical overview below remains a summary; the approved detailed specification takes precedence for memory-specific details.
+
 ### 5.1 Two scopes; three kinds of information
 
 | Kind | Global | Project |
@@ -132,11 +134,11 @@ Use shared global instructions/skills across compatible agents where practical w
           <project-skill>/SKILL.md
       <actual project files>
 
-Preserve the existing Markdown-only .ai/ convention, numbered files, atomic decisions (D-001-*.md), active/archive tasks and risks. The diagram is an expandable logical target; do not rename or migrate existing projects unnecessarily. Minimum initial scaffold and canonical exact filenames are to be specified in the next phase. Adopt existing records and create only missing essentials. A small project should not receive empty bureaucracy.
+Preserve the existing Markdown-only .ai/ convention, numbered files, atomic decisions (D-001-*.md), active/archive tasks and risks. The diagram is an expandable logical target; do not rename or migrate existing projects unnecessarily. The default minimum scaffold and adoption rules are specified in MEMORY-SPECIFICATION.md. Adopt existing records and create only missing essentials. A small project should not receive empty bureaucracy.
 
 For large projects, split by module or domain; use short root and module indexes with links to relevant records. Scoped AGENTS.md files may supply module-specific instructions if the installed agent supports them. Store detailed technical documentation in its natural location and reference it; do not duplicate code, tests, Git history or existing docs in memory. Keep live versus baseline facts explicit, record modified markers and superseded decisions with pointers. Archive inactive details, retain indexes to find them, and promote durable facts only when necessary (e.g. must survive compaction or cannot be cheaply reconstructed).
 
-Proposed initial size budgets: AGENTS.md ~1K tokens; root index ~1K; status ~1.5K; individual decision ~800; task ~1K; module index ~800. No fixed aggregate project-memory limit; growth must be navigable through selective retrieval. Exact budgets and splitting rules remain to be finalized.
+Proposed initial size budgets: AGENTS.md ~1K tokens; root index ~1K; status ~1.5K; individual decision ~800; task ~1K; module index ~800. No fixed aggregate project-memory limit; growth must be navigable through selective retrieval. Phase 1 adopts these as initial splitting targets, not truncation limits; see MEMORY-SPECIFICATION.md for the full record budgets.
 
 ## 6. Skills
 
@@ -283,8 +285,8 @@ Use deterministic scripts for mechanics and known facts, fixed prompt templates 
 | Stage | Deliverable | Status |
 | --- | --- | --- |
 | 0 | Accepted starting concept and canonical baseline | Recorded here |
-| 1 | Global/project memory specification: schemas, exact minimum scaffold, adoption, indexing, lifecycle, write/ownership, checkpoint and archive rules | Next |
-| 2 | Profile specification: role instructions, routes, provider/model selection, permission matrix, skill visibility | Pending |
+| 1 | [Global/project memory specification](MEMORY-SPECIFICATION.md): adaptive scaffold (Option B), adoption, retrieval, lifecycle, write/ownership, checkpoint and archive rules | Approved |
+| 2 | Profile specification: role instructions, routes, provider/model selection, permission matrix, skill visibility | Next |
 | 3 | Skill specification: inventory of native skills, minimal custom library, templates/scripts and trusted project discovery | Pending |
 | 4 | Delegation/recovery specification: approval envelope, state machine, hooks, native and CLI adapters, safe retry and restart | Pending |
 | 5 | Context specification: actual token accounting, budgets, limits, compaction and handoff | Pending |
