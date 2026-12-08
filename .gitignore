@@ -1,0 +1,7 @@
+/llama/
+/models/
+/downloads/
+/logs/
+/mcp.json
+.env
+.env.*
