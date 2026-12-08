@@ -1,7 +1,7 @@
 # Hermes hybrid AI system — architecture baseline
 
 **Date:** 2026-12-08  
-**Status:** Starting concept and Phase 1 memory specification approved; Phase 2 next; implementation pending.  
+**Status:** Starting concept, Phase 1 memory and Phase 2 agent profiles approved; Phase 3 next; implementation pending.  
 **Scope:** Local-first orchestration, online specialists, global/project memory, skills, context management, durable task state and recovery.  
 **Authority:** This document is the canonical design baseline for further planning. It supersedes conflicting planning proposals in CHAT-SUMMARY.md, but does not supersede measured runtime facts in README.md. Proposed starting values and examples below are not final implementation settings.
 
@@ -47,9 +47,11 @@ Owner -> local Hermes manager -> authorized online specialist profiles -> eviden
 
 ## 4. Agent profiles and routing
 
+**Phase 2 approved: Option B (seven reusable global profiles, adaptive project-specific specialization only when justified and approved).** See [PROFILE-SPECIFICATION.md](PROFILE-SPECIFICATION.md) for the detailed role, routing, permission, model and skill-visibility contract. It takes precedence for profile-specific details.
+
 **Accepted direction:** use the native advanced-delegation plugin with role-based profile_routes from day one, subject to installed-version and capability checks. The alternative model_map/default modes may be useful for diagnostics but are not the target architecture.
 
-Initial proposed global profile set:
+Approved initial global profile set:
 
 | Profile | Runtime | Primary scope | Default authority |
 | --- | --- | --- | --- |
@@ -286,8 +288,8 @@ Use deterministic scripts for mechanics and known facts, fixed prompt templates 
 | --- | --- | --- |
 | 0 | Accepted starting concept and canonical baseline | Recorded here |
 | 1 | [Global/project memory specification](MEMORY-SPECIFICATION.md): adaptive scaffold (Option B), adoption, retrieval, lifecycle, write/ownership, checkpoint and archive rules | Approved |
-| 2 | Profile specification: role instructions, routes, provider/model selection, permission matrix, skill visibility | Next |
-| 3 | Skill specification: inventory of native skills, minimal custom library, templates/scripts and trusted project discovery | Pending |
+| 2 | [Agent profile specification](PROFILE-SPECIFICATION.md): role-based routing, model policy, permissions, skill visibility and adaptive specialization (Option B) | Approved |
+| 3 | Skill specification: inventory of native skills, minimal custom library, templates/scripts and trusted project discovery | Next |
 | 4 | Delegation/recovery specification: approval envelope, state machine, hooks, native and CLI adapters, safe retry and restart | Pending |
 | 5 | Context specification: actual token accounting, budgets, limits, compaction and handoff | Pending |
 | 6 | Implementation: configuration, scripts, integration; maintain project documentation as decisions evolve | Not started |
