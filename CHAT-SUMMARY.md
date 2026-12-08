@@ -1,5 +1,7 @@
 # Hermes hybrid AI setup — discussion summary
 
+> Historical planning record. For the current accepted architecture and further planning, use [ARCHITECTURE.md](ARCHITECTURE.md). For measured local inference startup results, use [README.md](README.md). The original notes below are preserved; later decisions take precedence.
+
 Date: 2026-12-08
 Status: Qwen3.5-2B approved as primary local model; implementation and benchmarking pending.
 
