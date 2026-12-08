@@ -1,0 +1,46 @@
+# Hermes local inference setup
+
+This setup runs Qwen3.5-2B Q8_0 in a headless Windows llama.cpp CUDA server. See [CHAT-SUMMARY.md](CHAT-SUMMARY.md) for the original Hermes planning notes.
+
+## System reference
+
+| Component | Tested setup |
+| --- | --- |
+| OS | Windows x64 |
+| CPU | AMD Ryzen 7 7840HS, 16 logical processors |
+| RAM | About 15 GiB visible to Windows |
+| GPU | NVIDIA GeForce RTX 4060 Laptop GPU, 8 GiB VRAM |
+| NVIDIA driver | 621.47 |
+| Runtime | llama.cpp b12977, Windows x64 CUDA 13.5 build |
+| Model | Qwen3.5-2B Q8_0 GGUF |
+| KV cache | Q8_0 keys and values on CUDA with Flash Attention |
+| Context | 131,072 tokens by default, selectable 262,144 tokens, one slot |
+
+Both context sizes loaded with 25 of 25 layers and the KV cache on CUDA and passed a short chat request. During the check, total GPU use reported by NVIDIA was 3,149 MiB at 128K and 4,253 MiB at 256K. Full-window prompt throughput and retrieval accuracy are unmeasured.
+
+## Run locally
+
+1. Download the Windows x64 CUDA 13.5 server and matching CUDA runtime archives from [llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977). Extract both into the `llama` directory alongside the launcher so `llama/llama-server.exe` and its DLLs share a directory.
+2. Put [Qwen3.5-2B-Q8_0.gguf](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/main/Qwen3.5-2B-Q8_0.gguf) in `models/`.
+3. Open PowerShell in the repo and run:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\LocalAI.ps1
+   ```
+
+The menu starts, stops, and restarts the server, selects and remembers a context size, checks API health, follows the log, and opens Llama Chat. Server logs are in `logs/server.log`. For scripting, use `-Action Start`, `Stop`, `Restart`, or `Status`. Pass `-Context 128` or `-Context 256` to select a context explicitly.
+
+| Interface | Address |
+| --- | --- |
+| Llama Chat | `http://127.0.0.1:18080/` |
+| OpenAI-compatible API | `http://127.0.0.1:18080/v1` |
+| Health | `http://127.0.0.1:18080/health` |
+| API model alias | `local-ai` |
+
+The server binds to IPv4 loopback and is accessible from this PC.
+
+## MCP
+
+In Llama Chat, use **Settings → MCP → Add New Server** for a URL-based server. The launcher passes `--ui-mcp-proxy` for public endpoints that need a CORS proxy. Confirm the setting with `GET /props`, which should report `cors_proxy_enabled: true`. A private HTTP endpoint can be accessed directly if it allows the UI origin through CORS. Proxying private HTTP endpoints requires `--ui-mcp-proxy-allow-private-urls`.
+
+For a local stdio server, create a git-ignored `mcp.json` beside the launcher. Use a top-level `mcpServers` object, with an entry containing `command` and optional `args` for each server. Restart to load it. [llama.cpp MCP documentation](https://github.com/ggml-org/llama.cpp/blob/b12977/tools/server/README.md#mcp-servers)
