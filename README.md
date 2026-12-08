@@ -6,7 +6,8 @@ This setup runs Qwen3.5-2B Q8_0 in a headless Windows llama.cpp CUDA server.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) is the canonical accepted starting concept for the Hermes hybrid AI system: profiles, skills, automated global/project memory, delegation, interruption recovery, context control and next planning stages.
 - [MEMORY-SPECIFICATION.md](MEMORY-SPECIFICATION.md) records the approved Phase 1 memory design (Option B: adaptive scaffold and modular expansion). 
-- [PROFILE-SPECIFICATION.md](PROFILE-SPECIFICATION.md) records the approved Phase 2 agent profile design (Option B: global profiles with justified project-specific specialization). Phase 3 (skills) is next.
+- [PROFILE-SPECIFICATION.md](PROFILE-SPECIFICATION.md) records the approved Phase 2 agent profile design (Option B: global profiles with justified project-specific specialization). 
+- [SKILL-SPECIFICATION.md](SKILL-SPECIFICATION.md) records the approved Phase 3 skills design (Option B: selective native skills, custom core skills and adaptive project skills). Phase 4 (delegation and recovery) is next.
 - [CHAT-SUMMARY.md](CHAT-SUMMARY.md) preserves the original inference/model-selection discussion.
 
 The launcher and local inference startup checks below are implemented. Hermes integration and the architecture described in ARCHITECTURE.md are not yet implemented or validated. Normal Hermes usage targets a 128K server capacity and a 64K working ceiling; the 256K launcher option is experimental.

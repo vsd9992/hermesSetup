@@ -1,7 +1,7 @@
 # Hermes hybrid AI system — architecture baseline
 
 **Date:** 2026-12-08  
-**Status:** Starting concept, Phase 1 memory and Phase 2 agent profiles approved; Phase 3 next; implementation pending.  
+**Status:** Starting concept and Phases 1–3 (memory, profiles, skills) approved; Phase 4 next; implementation pending.  
 **Scope:** Local-first orchestration, online specialists, global/project memory, skills, context management, durable task state and recovery.  
 **Authority:** This document is the canonical design baseline for further planning. It supersedes conflicting planning proposals in CHAT-SUMMARY.md, but does not supersede measured runtime facts in README.md. Proposed starting values and examples below are not final implementation settings.
 
@@ -144,9 +144,11 @@ Proposed initial size budgets: AGENTS.md ~1K tokens; root index ~1K; status ~1.5
 
 ## 6. Skills
 
+**Phase 3 approved: Option B (selective native skills, custom core skills and adaptive project skills).** See [SKILL-SPECIFICATION.md](SKILL-SPECIFICATION.md) for the governing catalog, lifecycle, budgets, role visibility, protected core procedures and trust/enforcement requirements.
+
 Use native progressive disclosure: discover short names/descriptions, load SKILL.md only when relevant, then load references, templates or scripts only for the current operation. Discovery itself costs context; avoid hundreds of irrelevant skills. Verify built-in skills first and reuse them instead of rewriting equivalent procedures. Prefer Agent Skills-compatible directories and trusted project discovery, subject to installed Hermes support.
 
-Initial proposed global library (ten skills, grouped by primary role):
+Approved logical global library (ten skills, grouped by primary role):
 
 | Skill | Role | Scope |
 | --- | --- | --- |
@@ -289,8 +291,8 @@ Use deterministic scripts for mechanics and known facts, fixed prompt templates 
 | 0 | Accepted starting concept and canonical baseline | Recorded here |
 | 1 | [Global/project memory specification](MEMORY-SPECIFICATION.md): adaptive scaffold (Option B), adoption, retrieval, lifecycle, write/ownership, checkpoint and archive rules | Approved |
 | 2 | [Agent profile specification](PROFILE-SPECIFICATION.md): role-based routing, model policy, permissions, skill visibility and adaptive specialization (Option B) | Approved |
-| 3 | Skill specification: inventory of native skills, minimal custom library, templates/scripts and trusted project discovery | Next |
-| 4 | Delegation/recovery specification: approval envelope, state machine, hooks, native and CLI adapters, safe retry and restart | Pending |
+| 3 | [Skills specification](SKILL-SPECIFICATION.md): selective native/custom/project skills, lifecycle, budgets and protection (Option B) | Approved |
+| 4 | Delegation/recovery specification: approval envelope, state machine, hooks, native and CLI adapters, safe retry and restart | Next |
 | 5 | Context specification: actual token accounting, budgets, limits, compaction and handoff | Pending |
 | 6 | Implementation: configuration, scripts, integration; maintain project documentation as decisions evolve | Not started |
 | 7 | Validation: real workloads, failure injection and tuning | Not started |
