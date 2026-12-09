@@ -1,7 +1,7 @@
 # Hermes hybrid AI system — architecture baseline
 
 **Date:** 2026-12-08  
-**Status:** Starting concept and Phases 1–3 (memory, profiles, skills) approved; Phase 4 next; implementation pending.  
+**Status:** Starting concept and Phases 1–4 (memory, profiles, skills, delegation/recovery) approved; Phase 5 next; implementation pending.  
 **Scope:** Local-first orchestration, online specialists, global/project memory, skills, context management, durable task state and recovery.  
 **Authority:** This document is the canonical design baseline for further planning. It supersedes conflicting planning proposals in CHAT-SUMMARY.md, but does not supersede measured runtime facts in README.md. Proposed starting values and examples below are not final implementation settings.
 
@@ -205,6 +205,8 @@ Mandatory automatic routine actions: initialization, progress updates, recording
 
 ## 8. Delegation, permissions and recovery
 
+**Phase 4 approved: Option B (native delegation, deterministic checkpoints and persistent project-level recovery).** See [DELEGATION-SPECIFICATION.md](DELEGATION-SPECIFICATION.md) for the governing authorization, task/attempt, checkpoint, failure/recovery, adapter and parallel-execution contracts. Initial checkpoint and recovery settings are tuning proposals, not tested runtime values.
+
 ### 8.1 Authorization
 
 Default local. No automatic cloud fallback. Online invocation (including native subagent routes, direct provider calls and external CLIs) requires owner authorization. Prefer scoped task-level approval so the owner does not have to approve every repeated call; approval records identify allowed roles/providers, project/task scope, data access/disclosure, tools, budget/attempt bounds, expiry and retry/resume rights. An ambiguous or expired approval must not authorize execution. Model selection may be automated before approval; sensitive information must not be transmitted merely to classify a task.
@@ -292,8 +294,8 @@ Use deterministic scripts for mechanics and known facts, fixed prompt templates 
 | 1 | [Global/project memory specification](MEMORY-SPECIFICATION.md): adaptive scaffold (Option B), adoption, retrieval, lifecycle, write/ownership, checkpoint and archive rules | Approved |
 | 2 | [Agent profile specification](PROFILE-SPECIFICATION.md): role-based routing, model policy, permissions, skill visibility and adaptive specialization (Option B) | Approved |
 | 3 | [Skills specification](SKILL-SPECIFICATION.md): selective native/custom/project skills, lifecycle, budgets and protection (Option B) | Approved |
-| 4 | Delegation/recovery specification: approval envelope, state machine, hooks, native and CLI adapters, safe retry and restart | Next |
-| 5 | Context specification: actual token accounting, budgets, limits, compaction and handoff | Pending |
+| 4 | [Delegation/recovery specification](DELEGATION-SPECIFICATION.md): bounded authorization, deterministic checkpoints, native/CLI adapters and persistent recovery (Option B) | Approved |
+| 5 | Context specification: actual token accounting, budgets, limits, compaction and handoff | Next |
 | 6 | Implementation: configuration, scripts, integration; maintain project documentation as decisions evolve | Not started |
 | 7 | Validation: real workloads, failure injection and tuning | Not started |
 
