@@ -1,7 +1,7 @@
 # Hermes hybrid AI system — architecture baseline
 
 **Date:** 2026-12-08  
-**Status:** Starting concept and Phases 1–4 (memory, profiles, skills, delegation/recovery) approved; Phase 5 next; implementation pending.  
+**Status:** Starting concept and Phases 1–5 approved; conceptual planning complete; consolidated review before Phase 6 implementation.  
 **Scope:** Local-first orchestration, online specialists, global/project memory, skills, context management, durable task state and recovery.  
 **Authority:** This document is the canonical design baseline for further planning. It supersedes conflicting planning proposals in CHAT-SUMMARY.md, but does not supersede measured runtime facts in README.md. Proposed starting values and examples below are not final implementation settings.
 
@@ -257,6 +257,8 @@ Wrapper must stream/capture structured events, session identifier, exit code, wo
 
 ## 9. Context control
 
+**Phase 5 approved: Option B (native context management, deterministic budget enforcement and memory-based session transitions).** See [CONTEXT-SPECIFICATION.md](CONTEXT-SPECIFICATION.md) for the governing budget, admission invariant, reduction sequence, tuning targets, compression, specialist context, single-slot inference and validation contract. One local inference slot (`--parallel 1`) does not restrict the number of client interfaces or online specialists.
+
 Prefer 16–32K routine manager usage; at 32–48K reduce unnecessary context; at ~48K begin proactive compression or handoff; 64K is the normal working ceiling, with remaining 128K server capacity reserved for safety. These are proposed operating thresholds, not measured hard limits.
 
 - Budget includes base prompts, skill discovery, tool schemas, relevant memory, conversation, tool responses and generated output reserve.
@@ -295,8 +297,8 @@ Use deterministic scripts for mechanics and known facts, fixed prompt templates 
 | 2 | [Agent profile specification](PROFILE-SPECIFICATION.md): role-based routing, model policy, permissions, skill visibility and adaptive specialization (Option B) | Approved |
 | 3 | [Skills specification](SKILL-SPECIFICATION.md): selective native/custom/project skills, lifecycle, budgets and protection (Option B) | Approved |
 | 4 | [Delegation/recovery specification](DELEGATION-SPECIFICATION.md): bounded authorization, deterministic checkpoints, native/CLI adapters and persistent recovery (Option B) | Approved |
-| 5 | Context specification: actual token accounting, budgets, limits, compaction and handoff | Next |
-| 6 | Implementation: configuration, scripts, integration; maintain project documentation as decisions evolve | Not started |
+| 5 | [Context specification](CONTEXT-SPECIFICATION.md): native context management, deterministic budget enforcement and memory-based session transitions (Option B) | Approved |
+| 6 | Implementation: configuration, scripts, integration; maintain project documentation as decisions evolve | Next, after consolidated design review |
 | 7 | Validation: real workloads, failure injection and tuning | Not started |
 
 Complete concept planning before implementing the architecture. Keep this baseline synchronized with approved decisions and link detailed specifications when created. Do not silently change approved constraints; surface deviations and new tradeoffs. No runtime code/configuration changes are implied by this document.

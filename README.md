@@ -8,7 +8,8 @@ This setup runs Qwen3.5-2B Q8_0 in a headless Windows llama.cpp CUDA server.
 - [MEMORY-SPECIFICATION.md](MEMORY-SPECIFICATION.md) records the approved Phase 1 memory design (Option B: adaptive scaffold and modular expansion). 
 - [PROFILE-SPECIFICATION.md](PROFILE-SPECIFICATION.md) records the approved Phase 2 agent profile design (Option B: global profiles with justified project-specific specialization). 
 - [SKILL-SPECIFICATION.md](SKILL-SPECIFICATION.md) records the approved Phase 3 skills design (Option B: selective native skills, custom core skills and adaptive project skills). 
-- [DELEGATION-SPECIFICATION.md](DELEGATION-SPECIFICATION.md) records the approved Phase 4 delegation/recovery design (Option B: native delegation, deterministic checkpoints and persistent recovery). Phase 5 (context management) is next.
+- [DELEGATION-SPECIFICATION.md](DELEGATION-SPECIFICATION.md) records the approved Phase 4 delegation/recovery design (Option B: native delegation, deterministic checkpoints and persistent recovery). 
+- [CONTEXT-SPECIFICATION.md](CONTEXT-SPECIFICATION.md) records the approved Phase 5 context design (Option B: native management, deterministic budget enforcement and memory-based transitions). Conceptual planning is complete; consolidated design review precedes implementation.
 - [CHAT-SUMMARY.md](CHAT-SUMMARY.md) preserves the original inference/model-selection discussion.
 
 The launcher and local inference startup checks below are implemented. Hermes integration and the architecture described in ARCHITECTURE.md are not yet implemented or validated. Normal Hermes usage targets a 128K server capacity and a 64K working ceiling; the 256K launcher option is experimental.
@@ -28,6 +29,8 @@ The launcher and local inference startup checks below are implemented. Hermes in
 | Context | 131,072 tokens by default, selectable 262,144 tokens, one slot |
 
 Both context sizes loaded with 25 of 25 layers and the KV cache on CUDA and passed a short chat request. During the check, total GPU use reported by NVIDIA was 3,149 MiB at 128K and 4,253 MiB at 256K. Full-window prompt throughput and retrieval accuracy are unmeasured.
+
+The single inference slot (`--parallel 1`) limits simultaneous local generation, not client interfaces or conversations. Online specialist calls are separate from local inference. Keep the current slot configuration initially.
 
 ## Run locally
 
