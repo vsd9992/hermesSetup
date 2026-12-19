@@ -12,7 +12,7 @@ This setup runs Qwen3.5-2B Q8_0 in a headless Windows llama.cpp CUDA server.
 - [CONTEXT-SPECIFICATION.md](CONTEXT-SPECIFICATION.md) records the approved Phase 5 context design (Option B: native management, deterministic budget enforcement and memory-based transitions). Conceptual planning is complete; consolidated design review precedes implementation.
 - [CHAT-SUMMARY.md](CHAT-SUMMARY.md) preserves the original inference/model-selection discussion.
 
-The launcher and local inference startup checks below are implemented. Hermes integration and the architecture described in ARCHITECTURE.md are not yet implemented or validated. Normal Hermes usage targets a 128K server capacity and a 64K working ceiling; the 256K launcher option is experimental.
+The Windows implementation includes independent llama.cpp and Hermes launchers, Markdown checkpoints and recovery, four manager skills, six local specialist profiles, and owner-run specialist approval, dispatch, and review. Hermes uses the full context advertised by llama.cpp. The 64K mark guides workflow and handoffs. Automatic checkpointing, compaction, and manager-initiated and cloud delegation are pending.
 
 ## System reference
 
@@ -52,6 +52,28 @@ The menu starts, stops, and restarts the server, selects and remembers a context
 | API model alias | `local-ai` |
 
 The server binds to IPv4 loopback and is accessible from this PC.
+
+## Start Hermes in a project
+
+Install the native Windows build of Hermes Agent with its home set to `hermes-home` under this checkout and its source in `hermes-agent`. The launchers expect `hermes-home/bin/hermes.exe`. The stock installer has `-HermesHome` and `-InstallDir` parameters. Use the [Hermes Windows guide](https://hermesagent.com/docs/user-guide/windows-native) for installation.
+
+On a new installation, merge the files in [templates/hermes-home](templates/hermes-home) into the Hermes home. Keep any existing credentials or runtime state in your local installation. Put the checkout's `bin` directory first on your Windows user PATH and set your user `HERMES_HOME` to the absolute Hermes home path. Reopen Windows Terminal after updating the environment.
+
+1. Open `LocalAI.cmd` and choose Start. The menu can rediscover a server it can verify on port 18080 when reopened.
+2. Open a normal terminal in your project directory and type `hermes`. The launcher initializes or loads project memory and connects to the running server.
+3. Use `hermes -c` to resume that project's latest session or `hermes -p reviewer` to open the local reviewer profile.
+
+The project launcher supplies the latest checkpoint and next action. Use `Project-Memory.ps1` to save a checkpoint explicitly. The manager skills are project-memory, task-management, context-management, and delegation-and-recovery.
+
+## Local specialist workflow
+
+1. Review the assignment file and create an approval ID with `New-LocalSpecialistApproval.ps1`.
+2. Run `Invoke-LocalSpecialist.ps1` with that ID and the same task, role, workspace, and assignment file.
+3. Run `Get-LocalSpecialistAttempts.ps1 -Workspace <path>` to find attempts awaiting verification or reconciliation. Add `-TaskId <id>` to narrow the list.
+4. Inspect an attempt with `Review-LocalSpecialistAttempt.ps1`. Record `-Decision Verified` or `NeedsWork` with `-Notes`.
+5. Link a verified attempt by passing `-ReviewedApprovalId` and, when needed, `-ReviewedAttempt` to `Project-Memory.ps1 -Action Checkpoint`.
+
+Approval and attempt evidence stays under the local Hermes home. The specialist command sends the approved text to the local model and supplies the selected role's instructions.
 
 ## MCP
 

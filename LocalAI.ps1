@@ -26,12 +26,33 @@ if (!$Context) {
 }
 
 function Get-ServerProcess {
-    if (!(Test-Path $stateFile)) { return }
-    $state = Get-Content $stateFile -Raw | ConvertFrom-Json
-    $process = Get-Process -Id $state.Id -ErrorAction SilentlyContinue
-    if ($process -and $process.Path -eq $exe -and
-        [string]$process.StartTime.ToUniversalTime().Ticks -eq $state.StartTicks) {
-        $process
+    $state = $null
+    if (Test-Path -LiteralPath $stateFile) {
+        try { $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json }
+        catch { Write-Verbose 'The saved process record could not be read.' }
+    }
+
+    $listenerId = Get-ListenerId
+    if ($listenerId) {
+        $process = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
+        if ($process -and $process.Path -eq $exe) { return $process }
+    }
+
+    if ($state.Id -and (!$listenerId -or $state.Id -eq $listenerId)) {
+        $process = Get-Process -Id $state.Id -ErrorAction SilentlyContinue
+        if ($process -and $process.ProcessName -eq 'llama-server' -and
+            (!$process.Path -or $process.Path -eq $exe) -and
+            [string]$process.StartTime.ToUniversalTime().Ticks -eq $state.StartTicks) {
+            return $process
+        }
+    }
+}
+
+function Get-ListenerId {
+    foreach ($line in (netstat.exe -ano -p tcp)) {
+        if ($line -match "^\s*TCP\s+127\.0\.0\.1:$port\s+0\.0\.0\.0:0\s+\S+\s+(\d+)\s*$") {
+            return [int]$Matches[1]
+        }
     }
 }
 
@@ -42,10 +63,18 @@ function Get-LocalJson([string]$Path) {
 
 function Show-Status {
     $process = Get-ServerProcess
-    if (!$process) { Write-Host 'Managed server stopped.'; return }
-    $state = Get-Content $stateFile -Raw | ConvertFrom-Json
-    Write-Host "PID $($process.Id) | Context $($state.Context)K | $base"
     $health = Get-LocalJson '/health'
+    if (!$process) {
+        if ($health.status -eq 'ok') {
+            Write-Host "API ready at $base. This menu could not verify the server process."
+        } else {
+            Write-Host 'No verified managed server. The API did not report ready.'
+        }
+        return
+    }
+    $tokens = (Get-LocalJson '/props').default_generation_settings.n_ctx
+    $details = if ($tokens) { " | Context $($tokens / 1024)K" } else { '' }
+    Write-Host "PID $($process.Id)$details | $base"
     if ($health.status -eq 'ok') {
         Write-Host 'API ready.'
         (Get-LocalJson '/v1/models').data | Select-Object -ExpandProperty id
@@ -75,19 +104,36 @@ function Watch-ServerLog {
 function Stop-Server {
     $process = Get-ServerProcess
     if ($process) {
-        Stop-Process -InputObject $process
+        try { Stop-Process -InputObject $process }
+        catch {
+            if ($_.Exception.GetBaseException() -is [ComponentModel.Win32Exception] -and
+                $_.Exception.GetBaseException().NativeErrorCode -eq 5) {
+                throw "Windows denied access to stop PID $($process.Id). Open LocalAI.cmd as administrator once to stop this instance."
+            }
+            throw
+        }
         if (!$process.WaitForExit(10000)) { throw 'Server did not exit.' }
+        Write-Host 'Server stopped.'
+    } elseif (Get-ListenerId) {
+        throw "Port $port is in use. This menu could not verify the process. If you started llama.cpp as administrator, reopen LocalAI.cmd as administrator."
     }
     if (Test-Path $stateFile) { Remove-Item -LiteralPath $stateFile }
 }
 
 function Start-Server {
     if (Get-ServerProcess) { Show-Status; return }
+    if ((Get-LocalJson '/health').status -eq 'ok') { Show-Status; return }
     if (!(Test-Path $exe) -or !(Test-Path $model)) {
         throw "Expected executable at $exe and model at $model."
     }
     $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback, $port)
-    try { $listener.Start() } finally { $listener.Stop() }
+    try { $listener.Start() } catch {
+        $cause = $_.Exception.GetBaseException()
+        if ($cause -is [Net.Sockets.SocketException] -and $cause.SocketErrorCode -eq 'AddressAlreadyInUse') {
+            throw "Port $port is already occupied. Check API status or wait if the server is still loading."
+        }
+        throw
+    } finally { $listener.Stop() }
     $cache = 'q8_0'
     $arguments = @(
         '--model', ('"' + $model + '"'), '--alias', 'local-ai',

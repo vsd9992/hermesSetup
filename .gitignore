@@ -5,3 +5,9 @@
 /mcp.json
 .env
 .env.*
+/hermes-home/
+/hermes-agent/
+/hermes-cli-cache/
+/hermes-cli-venv/
+/Install-Hermes.ps1
+/_test_/
