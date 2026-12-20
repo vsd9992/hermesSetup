@@ -1,0 +1,5 @@
+name: local-specialist
+version: "0.1.0"
+description: Dispatch an owner-approved text assignment to the local specialist adapter.
+provides_tools:
+  - local_specialist_dispatch

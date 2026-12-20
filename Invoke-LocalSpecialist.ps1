@@ -13,7 +13,9 @@ param(
     [Parameter(Mandatory)][ValidateSet('architect','developer','reviewer','researcher','strategist','writer')][string]$Role,
     [Parameter(Mandatory)][string]$Workspace,
     [Parameter(Mandatory)][string]$AssignmentPath,
-    [ValidateRange(1,2147483647)][int]$Attempt = 1
+    [ValidateRange(1,2147483647)][int]$Attempt = 1,
+    [switch]$AsJson,
+    [switch]$PrepareNative
 )
 
 $ErrorActionPreference = 'Stop'
@@ -29,6 +31,10 @@ $approvalArgs = @{
     Attempt = $Attempt
 }
 $approval = & $approvalCheck @approvalArgs
+$taskRecord = Join-Path $approval.Workspace ".ai\tasks\active\$TaskId.md"
+if (!(Test-Path -LiteralPath $taskRecord -PathType Leaf)) {
+    throw "Active task $TaskId was not found in the approved workspace."
+}
 
 $assignment = Get-Item -LiteralPath $AssignmentPath
 $stream = [IO.File]::Open($assignment.FullName, 'Open', 'Read', 'Read')
@@ -94,6 +100,24 @@ try {
         $receiptStream.Flush($true)
     } finally { $receiptStream.Dispose() }
 
+    & (Join-Path $PSScriptRoot 'Project-Memory.ps1') -Action RecordDispatch -ProjectPath $approval.Workspace `
+        -TaskId $TaskId -DispatchApprovalId $ApprovalId -DispatchAttempt $Attempt
+    $currentApproval = & $approvalCheck @approvalArgs
+    if ($currentApproval.AssignmentSha256 -ne $hash) { throw 'The approved assignment changed before dispatch.' }
+
+    if ($PrepareNative) {
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        @{
+            approval_id = $ApprovalId
+            task_id = $TaskId
+            role = $Role.ToLowerInvariant()
+            workspace = $approval.Workspace
+            attempt = $Attempt
+            assignment_path = $assignment.FullName
+        } | ConvertTo-Json -Compress
+        return
+    }
+
     $response = $client.PostAsync('http://127.0.0.1:18080/v1/chat/completions', $content).GetAwaiter().GetResult()
     try {
         [void]$response.EnsureSuccessStatusCode()
@@ -119,7 +143,20 @@ try {
         [IO.File]::WriteAllText($temp, ($result | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
         [IO.File]::Move($temp, $resultPath)
     } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
-    [pscustomobject]$result
+    try {
+        & (Join-Path $PSScriptRoot 'Project-Memory.ps1') -Action RecordResult -ProjectPath $approval.Workspace `
+            -TaskId $TaskId -DispatchApprovalId $ApprovalId -DispatchAttempt $Attempt
+        $result['project_result_checkpoint'] = 'saved'
+    } catch {
+        $result['project_result_checkpoint'] = 'pending'
+        Write-Verbose $_.Exception.Message
+    }
+    if ($AsJson) {
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        $result | ConvertTo-Json -Compress
+    } else {
+        [pscustomobject]$result
+    }
 } finally {
     $content.Dispose()
     $client.Dispose()

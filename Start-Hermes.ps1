@@ -15,6 +15,11 @@ $env:HERMES_HOME = Join-Path $PSScriptRoot 'hermes-home'
 $failureLog = Join-Path $PSScriptRoot 'logs\hermes-launcher.log'
 
 try {
+    if ($ProjectPath) {
+        $ProjectPath = (Get-Item -LiteralPath $ProjectPath).FullName
+    }
+    $workspace = if ($ProjectPath) { $ProjectPath } else { (Get-Location -PSProvider FileSystem).Path }
+    & (Join-Path $PSScriptRoot 'Test-ProjectSkillCollisions.ps1') -ProjectPath $workspace
     $launcher = Join-Path $env:HERMES_HOME 'bin\hermes.exe'
     if (!(Test-Path -LiteralPath $launcher)) {
         $launcher = Join-Path $env:HERMES_HOME 'bin\hermes.cmd'
@@ -33,7 +38,6 @@ try {
 
     if ($TaskId -and !$ProjectPath) { throw 'Specify -ProjectPath when selecting a task.' }
     if ($ProjectPath) {
-        $ProjectPath = (Get-Item -LiteralPath $ProjectPath).FullName
         $memoryArgs = @{ ProjectPath = $ProjectPath }
         if ($TaskId) { $memoryArgs.TaskId = $TaskId }
         $memory = & (Join-Path $PSScriptRoot 'Project-Memory.ps1') @memoryArgs

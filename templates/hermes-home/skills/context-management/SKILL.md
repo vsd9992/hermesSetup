@@ -11,6 +11,8 @@ Treat 16–32K tokens as a routine target. Around 32–48K, narrow reads and req
 
 For project work, start with the project index, status, and latest checkpoint. Follow pointers for the specific decision, requirement, or evidence needed. Keep detailed artifacts in the workspace and bring only relevant excerpts into chat. Avoid loading entire logs, transcripts, or unrelated historical checkpoints.
 
-When a handoff is warranted, use the project-memory procedure to draft a checkpoint with the task ID, verified progress, evidence pointers, blockers, and next action. Verify the saved checkpoint before leaving the session. Start a fresh project chat with `Start-Hermes.ps1 -ProjectPath <path> -TaskId <id>`. Confirm recovery from the saved records before continuing work. Automatic checkpointing and compaction are unavailable in this setup.
+When a handoff is warranted, use the project-memory procedure to draft a checkpoint with the task ID, verified progress, evidence pointers, blockers, and next action. The owner can run `hermes handoff` from the project directory to save the checkpoint and open a fresh chat for the same task. Confirm recovery from the saved records before continuing work.
+
+For in-session cleanup, `/compress --preview` shows the planned reduction. Manual `/compress` saves the conversation evidence locally before rewriting history and stops if the save fails. Save substantive verified project progress to the task record before compacting. The conversation archive is operational evidence. Use the project Markdown to recover task state.
 
 For a request to assess usage or propose a handoff, report the observed usage, the recommended action, and the reason. Leave the session and records intact until the owner takes the action.

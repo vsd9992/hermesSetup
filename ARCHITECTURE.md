@@ -1,7 +1,7 @@
 # Hermes hybrid AI system — architecture baseline
 
 **Date:** 2026-12-08  
-**Status:** Starting concept and Phases 1–5 approved; conceptual planning complete; consolidated review before Phase 6 implementation.  
+**Status:** Phases 1–5 approved. The [Phase 6 local implementation](PHASE-6.md) is complete. Phase 7 covers validation and optimization.
 **Scope:** Local-first orchestration, online specialists, global/project memory, skills, context management, durable task state and recovery.  
 **Authority:** This document is the canonical design baseline for further planning. It supersedes conflicting planning proposals in CHAT-SUMMARY.md, but does not supersede measured runtime facts in README.md. Proposed starting values and examples below are not final implementation settings.
 
@@ -27,12 +27,12 @@
 | Local concurrency | One slot; online specialists may run independently |
 | Cache | Q8_0 K/V, Flash Attention, full GPU layer offload |
 | Normal server capacity | 131,072 tokens (128K) |
-| Manager working ceiling | Target 65,536 tokens (64K), inclusive of prompts, tools, history, results and output reserve |
+| Manager workflow review point | 65,536 tokens (64K), inclusive of prompts, tools, history, results and output reserve. The runtime can use the active llama.cpp window. |
 | Experimental capacity | 262,144 tokens (256K), launcher option only; not the normal Hermes working target |
 
 README.md records startup and short-chat checks at both server sizes (3,149 MiB and 4,253 MiB total GPU use respectively). Long-context comprehension, tool calls, actual inference performance and Hermes integration are not yet validated. Use the conservative 6.5 GiB inference planning ceiling. Do not revisit the approved primary model unless practical reliability measurements warrant it.
 
-The 64K working ceiling is an operational design policy, not a proven hallucination threshold. The 128K server window provides safety headroom, not permission to fill it routinely.
+The 64K workflow review point prompts a decision about checkpointing, reduction, or handoff. Hermes can use the active llama.cpp window.
 
 ## 3. Architecture and ownership
 
@@ -259,7 +259,7 @@ Wrapper must stream/capture structured events, session identifier, exit code, wo
 
 **Phase 5 approved: Option B (native context management, deterministic budget enforcement and memory-based session transitions).** See [CONTEXT-SPECIFICATION.md](CONTEXT-SPECIFICATION.md) for the governing budget, admission invariant, reduction sequence, tuning targets, compression, specialist context, single-slot inference and validation contract. One local inference slot (`--parallel 1`) does not restrict the number of client interfaces or online specialists.
 
-Prefer 16–32K routine manager usage; at 32–48K reduce unnecessary context; at ~48K begin proactive compression or handoff; 64K is the normal working ceiling, with remaining 128K server capacity reserved for safety. These are proposed operating thresholds, not measured hard limits.
+Prefer 16–32K routine manager usage. At 32–48K reduce unnecessary context. Around 48K consider a checkpoint, manual compaction, or handoff. Use 64K as a workflow review point and allow larger requests within the active llama.cpp window.
 
 - Budget includes base prompts, skill discovery, tool schemas, relevant memory, conversation, tool responses and generated output reserve.
 - Limit enabled tools/MCP servers and profile skills to what is required. Prefer search, bounded file reads and filtered command output over full directory/source/log dumps.

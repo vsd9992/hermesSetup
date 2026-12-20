@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^AUTH-[A-Za-z0-9-]{1,64}$')][string]$ApprovalId,
     [ValidateRange(1,2147483647)][int]$Attempt = 1,
     [ValidateSet('Verified','NeedsWork')][string]$Decision,
+    [switch]$ReconcileMissingResult,
     [string]$Notes
 )
 
@@ -11,6 +12,21 @@ $directory = Join-Path $PSScriptRoot "hermes-home\delegation\attempts\$ApprovalI
 $receiptPath = Join-Path $directory "$Attempt.started.json"
 $resultPath = Join-Path $directory "$Attempt.result.json"
 $reviewPath = Join-Path $directory "$Attempt.review.json"
+$reconciliationPath = Join-Path $directory "$Attempt.reconciled.json"
+
+function Save-AttemptRecord([string]$Path, [System.Collections.IDictionary]$Entry, [string]$DuplicateMessage) {
+    $temp = Join-Path $directory ([IO.Path]::GetRandomFileName())
+    try {
+        [IO.File]::WriteAllText($temp, ($Entry | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+        try { [IO.File]::Move($temp, $Path) }
+        catch [IO.IOException] {
+            if ([IO.File]::Exists($Path)) { throw $DuplicateMessage }
+            throw
+        }
+    } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+}
+
+if ($ReconcileMissingResult -and $Decision) { throw 'Choose reconciliation or result review for this invocation.' }
 if (!(Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
     throw "Attempt $Attempt has no dispatch receipt for $ApprovalId."
 }
@@ -19,6 +35,7 @@ if (!$receipt.task_id -or !$receipt.role) { throw 'The dispatch receipt is incom
 
 $result = $null
 $review = $null
+$reconciliation = $null
 $status = 'result_missing'
 if (Test-Path -LiteralPath $resultPath -PathType Leaf) {
     $result = [IO.File]::ReadAllText($resultPath) | ConvertFrom-Json
@@ -28,6 +45,20 @@ if (Test-Path -LiteralPath $resultPath -PathType Leaf) {
         throw 'The specialist result does not match the completed attempt.'
     }
     $status = 'awaiting_verification'
+}
+
+if ($ReconcileMissingResult) {
+    if ($result) { throw 'This attempt has a result. Record a review decision instead.' }
+    if ([string]::IsNullOrWhiteSpace($Notes)) { throw 'Supply notes describing what you checked and what remains unknown.' }
+    $entry = [ordered]@{
+        approval_id = $ApprovalId
+        task_id = $receipt.task_id
+        attempt = $Attempt
+        receipt_sha256 = (Get-FileHash -LiteralPath $receiptPath -Algorithm SHA256).Hash
+        notes = $Notes.Trim()
+        reconciled_at = [DateTimeOffset]::UtcNow.ToString('o')
+    }
+    Save-AttemptRecord $reconciliationPath $entry 'This attempt already has a reconciliation record.'
 }
 
 if ($Decision) {
@@ -42,15 +73,17 @@ if ($Decision) {
         notes = $Notes.Trim()
         reviewed_at = [DateTimeOffset]::UtcNow.ToString('o')
     }
-    $temp = Join-Path $directory ([IO.Path]::GetRandomFileName())
-    try {
-        [IO.File]::WriteAllText($temp, ($entry | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-        try { [IO.File]::Move($temp, $reviewPath) }
-        catch [IO.IOException] {
-            if ([IO.File]::Exists($reviewPath)) { throw 'This attempt already has a recorded review.' }
-            throw
-        }
-    } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+    Save-AttemptRecord $reviewPath $entry 'This attempt already has a recorded review.'
+}
+
+if (Test-Path -LiteralPath $reconciliationPath -PathType Leaf) {
+    $reconciliation = [IO.File]::ReadAllText($reconciliationPath) | ConvertFrom-Json
+    if ($reconciliation.approval_id -cne $ApprovalId -or $reconciliation.attempt -ne $Attempt -or
+        $reconciliation.task_id -cne $receipt.task_id -or
+        $reconciliation.receipt_sha256 -ne (Get-FileHash -LiteralPath $receiptPath -Algorithm SHA256).Hash) {
+        throw 'The reconciliation no longer matches the dispatch receipt.'
+    }
+    if (!$result) { $status = 'reconciled_no_result' }
 }
 
 if (Test-Path -LiteralPath $reviewPath -PathType Leaf) {
@@ -70,4 +103,5 @@ if (Test-Path -LiteralPath $reviewPath -PathType Leaf) {
     Status = $status
     Reply = $result.reply
     ReviewNotes = $review.notes
+    ReconciliationNotes = $reconciliation.notes
 }

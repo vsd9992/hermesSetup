@@ -15,7 +15,7 @@ For this case, use the sentence "Look for existing results from the [unfinished 
 
 Select the role by work needed: architect for design, developer for implementation, reviewer for independent checks, researcher for external evidence, strategist for business analysis, and writer for drafting.
 
-Include the task ID, objective, workspace scope, relevant evidence pointers, permitted actions, deliverable, and acceptance check. Identify any data proposed for disclosure. Request task-level owner authorization for the role, provider, data, scope, and retry limits before online execution. This installation supports assignment drafts. Specialist execution is unavailable.
+Include the task ID, objective, workspace scope, relevant evidence, permitted actions, deliverable, and acceptance check. Include only the excerpts needed for the assignment. Identify any data proposed for disclosure and request task-level owner authorization before online execution. For a local handoff, the owner can save the draft with `New-LocalSpecialistAssignment.ps1`, then approve and dispatch it with the local specialist commands. Keep the draft in chat until the owner saves it.
 
 ## Recover an interrupted task
 

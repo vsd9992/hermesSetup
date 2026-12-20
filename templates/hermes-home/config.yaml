@@ -14,11 +14,37 @@ providers:
         enable_thinking: false
 
 fallback_providers: []
+delegation:
+  backend: default
+  max_concurrent_children: 1
+  max_spawn_depth: 1
+  inherit_mcp_toolsets: false
+  backends:
+    profile_routes:
+      profiles:
+        - name: architect
+          description: Design and decompose approved project work.
+        - name: developer
+          description: Implement and test scoped changes.
+        - name: reviewer
+          description: Independently verify results and report findings.
+        - name: researcher
+          description: Evaluate and cite relevant evidence.
+        - name: strategist
+          description: Analyze business and operational options.
+        - name: writer
+          description: Draft and edit scoped communications.
+
 auth:
   adopt_external_logins: false
 
 platform_toolsets:
   cli: []
+known_plugin_toolsets:
+  cli: [local-specialist]
+
+agent:
+  disabled_toolsets: [delegation]
 
 tools:
   tool_search:
@@ -26,8 +52,19 @@ tools:
 
 compression:
   enabled: false
+  checkpoint_required: true
+
+memory:
+  provider: local-compaction-checkpoint
 
 telemetry:
   shared_metrics:
     enabled: false
     send: false
+
+plugins:
+  enabled:
+    - local-specialist
+
+gateway:
+  multiplex_profiles: true

@@ -1,13 +1,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ProjectPath,
-    [ValidateSet('Resume','Checkpoint')][string]$Action = 'Resume',
+    [ValidateSet('Resume','Checkpoint','RecordDispatch','RecordResult','Close')][string]$Action = 'Resume',
     [ValidatePattern('^T-[a-zA-Z0-9]+$')][string]$TaskId,
     [string]$Objective,
     [string]$Progress,
     [string]$NextAction,
+    [string]$ClosureNotes,
     [ValidatePattern('^AUTH-[A-Za-z0-9-]{1,64}$')][string]$ReviewedApprovalId,
-    [ValidateRange(1,2147483647)][int]$ReviewedAttempt = 1
+    [ValidateRange(1,2147483647)][int]$ReviewedAttempt = 1,
+    [ValidatePattern('^AUTH-[A-Za-z0-9-]{1,64}$')][string]$DispatchApprovalId,
+    [ValidateRange(1,2147483647)][int]$DispatchAttempt = 1
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,11 +20,18 @@ if (!$project.PSIsContainer -or $project.PSProvider.Name -ne 'FileSystem' -or
     throw 'Select a specific project directory.'
 }
 $root = $project.FullName
+if ($Action -in 'RecordDispatch','RecordResult' -and (!$TaskId -or !$DispatchApprovalId)) {
+    throw 'A dispatch record requires a task ID and approval ID.'
+}
+if ($Action -eq 'Close' -and (!$TaskId -or !$ReviewedApprovalId -or [string]::IsNullOrWhiteSpace($ClosureNotes))) {
+    throw 'Closing a task requires its ID, a reviewed approval ID, and closure notes.'
+}
 if ($ReviewedApprovalId) {
-    if ($Action -ne 'Checkpoint' -or !$TaskId) {
-        throw 'A reviewed attempt can be linked only when checkpointing an existing task.'
+    if ($Action -notin 'Checkpoint','Close' -or !$TaskId) {
+        throw 'A reviewed attempt can be linked when checkpointing or closing an existing task.'
     }
-    if ([string]::IsNullOrWhiteSpace($Progress) -or [string]::IsNullOrWhiteSpace($NextAction)) {
+    if ($Action -eq 'Checkpoint' -and
+        ([string]::IsNullOrWhiteSpace($Progress) -or [string]::IsNullOrWhiteSpace($NextAction))) {
         throw 'Supply progress and a next action for the checkpoint.'
     }
     $evidence = & (Join-Path $PSScriptRoot 'Review-LocalSpecialistAttempt.ps1') `
@@ -29,13 +39,16 @@ if ($ReviewedApprovalId) {
     if ($evidence.Status -ne 'verified' -or $evidence.TaskId -cne $TaskId -or $evidence.Workspace -ne $root) {
         throw 'The attempt must be verified and belong to this task and workspace.'
     }
-    $Progress += "`n`nVerified specialist evidence: $ReviewedApprovalId, attempt $ReviewedAttempt ($($evidence.Role))."
+    $verifiedReference = "Verified specialist evidence: $ReviewedApprovalId, attempt $ReviewedAttempt ($($evidence.Role))."
+    if ($Action -eq 'Checkpoint') { $Progress += "`n`n$verifiedReference" }
 } elseif ($PSBoundParameters.ContainsKey('ReviewedAttempt')) {
     throw 'Specify ReviewedApprovalId when selecting a reviewed attempt.'
 }
 $ai = Join-Path $root '.ai'
 $tasks = Join-Path $ai 'tasks'
 $active = Join-Path $tasks 'active'
+$archive = Join-Path $tasks 'archive'
+$closurePattern = '(?m)^## Task closed \(AUTH-[A-Za-z0-9-]+/[1-9]\d*\)\r?$'
 
 function Assert-PlainPath([string]$Path) {
     if ((Test-Path -LiteralPath $Path) -and
@@ -93,7 +106,9 @@ function Read-TaskSummary([string]$Path) {
     $reader = [IO.File]::OpenText($Path)
     try {
         while ($null -ne ($line = $reader.ReadLine())) {
-            if ($line -match '^## Checkpoint \((.+)\)\s*$') {
+            if ($line -match $closurePattern) {
+                return "Task $([IO.Path]::GetFileNameWithoutExtension($Path)) has a recorded closure and is awaiting archival."
+            } elseif ($line -match '^## Checkpoint \((.+)\)\s*$') {
                 $checkpoint = $Matches[1]
                 $fields.Progress = ''
                 $fields.NextAction = ''
@@ -131,7 +146,7 @@ function Read-TaskSummary([string]$Path) {
 }
 
 Assert-PlainPath $root
-foreach ($directory in @($ai, $tasks, $active, (Join-Path $tasks 'archive'), (Join-Path $ai 'decisions'))) {
+foreach ($directory in @($ai, $tasks, $active, $archive, (Join-Path $ai 'decisions'))) {
     Assert-PlainPath $directory
     [void][IO.Directory]::CreateDirectory($directory)
 }
@@ -146,6 +161,59 @@ try {
     try { $locked = $mutex.WaitOne(5000) }
     catch [Threading.AbandonedMutexException] { $locked = $true }
     if (!$locked) { throw 'Project memory is busy. Retry after the other operation completes.' }
+
+    if ($Action -eq 'Close') {
+        $taskPath = Join-Path $active "$TaskId.md"
+        $archivePath = Join-Path $archive "$TaskId.md"
+        Assert-PlainPath $taskPath
+        Assert-PlainPath $archivePath
+        $heading = "## Task closed ($ReviewedApprovalId/$ReviewedAttempt)"
+        $expectedClosure = '(?m)^' + [regex]::Escape($heading) + '\r?$'
+        if (Test-Path -LiteralPath $archivePath) {
+            if (!(Test-Path -LiteralPath $taskPath) -and [IO.File]::ReadAllText($archivePath) -match $expectedClosure) {
+                return $TaskId
+            }
+            throw "The archive already contains a record for $TaskId."
+        }
+        $existing = [IO.File]::ReadAllText($taskPath)
+        if ($existing -match $closurePattern -and $existing -notmatch $expectedClosure) {
+            throw 'This task has a different pending closure. Review that record before archiving.'
+        }
+        if ($existing -notmatch $expectedClosure) {
+            $date = [DateTime]::UtcNow.ToString('u')
+            Write-Record $taskPath "$existing`n$heading`nClosed at $date`n$($ClosureNotes.Trim())`n`n$verifiedReference`n" -Replace
+        }
+        [IO.File]::Move($taskPath, $archivePath)
+        return $TaskId
+    }
+
+    if ($Action -in 'RecordDispatch','RecordResult') {
+        $taskPath = Join-Path $active "$TaskId.md"
+        Assert-PlainPath $taskPath
+        $receiptPath = Join-Path $PSScriptRoot "hermes-home\delegation\attempts\$DispatchApprovalId\$DispatchAttempt.started.json"
+        $receipt = [IO.File]::ReadAllText($receiptPath) | ConvertFrom-Json
+        if ($receipt.task_id -cne $TaskId -or $receipt.workspace -ne $root) {
+            throw 'The dispatch receipt does not belong to this task and workspace.'
+        }
+        $existing = [IO.File]::ReadAllText($taskPath)
+        if ($existing -match $closurePattern) { throw 'The task has a recorded closure. Finish archiving before continuing.' }
+        $heading = "## Specialist attempt $DispatchApprovalId/$DispatchAttempt"
+        $note = 'Dispatch recorded. See the local attempt receipt and result for execution status.'
+        if ($Action -eq 'RecordResult') {
+            if ($existing -notmatch ('(?m)^' + [regex]::Escape($heading) + '\r?$')) {
+                throw 'The project task has no matching dispatch record.'
+            }
+            $evidence = & (Join-Path $PSScriptRoot 'Review-LocalSpecialistAttempt.ps1') `
+                -ApprovalId $DispatchApprovalId -Attempt $DispatchAttempt
+            if ([string]::IsNullOrWhiteSpace($evidence.Reply)) { throw 'There is no saved specialist result to record.' }
+            $heading = "## Specialist result $DispatchApprovalId/$DispatchAttempt"
+            $note = 'Text result saved for owner review. See the local attempt record for the current review status.'
+        }
+        if ($existing -notmatch ('(?m)^' + [regex]::Escape($heading) + '\r?$')) {
+            Write-Record $taskPath "$existing`n$heading`n$note`n" -Replace
+        }
+        return
+    }
 
     $index = Find-Record '00-index.md' '^(?:\d+-)?(?:project-)?index\.md$'
     $brief = Find-Record 'project-brief.md' '^(?:\d+-)?(?:project-)?brief\.md$'
@@ -173,6 +241,7 @@ try {
             $taskPath = Join-Path $active "$TaskId.md"
             Assert-PlainPath $taskPath
             $existing = [IO.File]::ReadAllText($taskPath)
+            if ($existing -match $closurePattern) { throw 'The task has a recorded closure. Finish archiving before continuing.' }
             Write-Record $taskPath "$existing`n## Checkpoint ($date)`n$Progress`n`n## Next action`n$NextAction`n" -Replace
         }
         $TaskId
@@ -182,11 +251,36 @@ try {
     $records = @(Get-ChildItem -LiteralPath $active -File -Filter 'T-*.md' | Sort-Object Name)
     $selected = if ($TaskId) { $records | Where-Object BaseName -eq $TaskId }
         elseif ($records.Count -eq 1) { $records[0] }
-    if ($TaskId -and !$selected) { throw "Active task $TaskId was not found." }
+    if ($TaskId -and !$selected) {
+        if (Test-Path -LiteralPath (Join-Path $archive "$TaskId.md") -PathType Leaf) {
+            throw "Task $TaskId is archived. Select an active task to continue."
+        }
+        throw "Active task $TaskId was not found."
+    }
     $parts = @("Workspace: $root", "Project index:`n$(Read-Bounded $index 3000)",
         "Project status:`n$(Read-Bounded $status 4000)")
     if ($selected) {
         $parts += Read-TaskSummary $selected.FullName
+        if ($selected.BaseName -match '^T-[A-Za-z0-9]+$') {
+            $attemptCommand = Join-Path $PSScriptRoot 'Get-LocalSpecialistAttempts.ps1'
+            $pending = @(& $attemptCommand -Workspace $root -TaskId $selected.BaseName |
+                Sort-Object StartedAt -Descending)
+            if ($pending.Count) {
+                $labels = @{
+                    awaiting_verification = 'result available for owner review'
+                    result_missing = 'no saved result; reconcile before retrying'
+                    needswork = 'owner review recorded further work'
+                    record_error = 'attempt record needs inspection'
+                }
+                $lines = foreach ($attempt in ($pending | Select-Object -First 5)) {
+                    "- $($attempt.ApprovalId), attempt $($attempt.Attempt): $($labels[$attempt.Status])"
+                }
+                if ($pending.Count -gt 5) {
+                    $lines += '- More attempts are available in Get-LocalSpecialistAttempts.ps1.'
+                }
+                $parts += "Unresolved specialist attempts for this task (status only):`n$($lines -join "`n")"
+            }
+        }
     } elseif ($records.Count) {
         $parts += 'Multiple active tasks. Select the relevant one before continuing: ' +
             (($records | Select-Object -First 20 -ExpandProperty BaseName) -join ', ')

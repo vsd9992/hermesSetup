@@ -9,10 +9,11 @@ This setup runs Qwen3.5-2B Q8_0 in a headless Windows llama.cpp CUDA server.
 - [PROFILE-SPECIFICATION.md](PROFILE-SPECIFICATION.md) records the approved Phase 2 agent profile design (Option B: global profiles with justified project-specific specialization). 
 - [SKILL-SPECIFICATION.md](SKILL-SPECIFICATION.md) records the approved Phase 3 skills design (Option B: selective native skills, custom core skills and adaptive project skills). 
 - [DELEGATION-SPECIFICATION.md](DELEGATION-SPECIFICATION.md) records the approved Phase 4 delegation/recovery design (Option B: native delegation, deterministic checkpoints and persistent recovery). 
-- [CONTEXT-SPECIFICATION.md](CONTEXT-SPECIFICATION.md) records the approved Phase 5 context design (Option B: native management, deterministic budget enforcement and memory-based transitions). Conceptual planning is complete; consolidated design review precedes implementation.
+- [CONTEXT-SPECIFICATION.md](CONTEXT-SPECIFICATION.md) records the approved Phase 5 context design (Option B: native management, deterministic budget enforcement and memory-based transitions). 
+- [PHASE-6.md](PHASE-6.md) records the local implementation closeout, test evidence, and Phase 7 scope.
 - [CHAT-SUMMARY.md](CHAT-SUMMARY.md) preserves the original inference/model-selection discussion.
 
-The Windows implementation includes independent llama.cpp and Hermes launchers, Markdown checkpoints and recovery, four manager skills, six local specialist profiles, and owner-run specialist approval, dispatch, and review. Hermes uses the full context advertised by llama.cpp. The 64K mark guides workflow and handoffs. Automatic checkpointing, compaction, and manager-initiated and cloud delegation are pending.
+The Windows rollout uses the local model for the manager and all six specialist profiles. Hermes follows the llama.cpp context window, with 64K as workflow guidance. Cloud profiles are deferred.
 
 ## System reference
 
@@ -63,15 +64,15 @@ On a new installation, merge the files in [templates/hermes-home](templates/herm
 2. Open a normal terminal in your project directory and type `hermes`. The launcher initializes or loads project memory and connects to the running server.
 3. Use `hermes -c` to resume that project's latest session or `hermes -p reviewer` to open the local reviewer profile.
 
-The project launcher supplies the latest checkpoint and next action. Use `Project-Memory.ps1` to save a checkpoint explicitly. The manager skills are project-memory, task-management, context-management, and delegation-and-recovery.
+The project launcher supplies the latest checkpoint and next action. Run `hermes handoff` from the project to record progress and a next action for an active task, then open a fresh session. `Project-Memory.ps1` provides explicit checkpoint and archive commands. The manager skills are project-memory, task-management, context-management, and delegation-and-recovery. Startup rejects project skills that collide with those names.
 
 ## Local specialist workflow
 
-1. Review the assignment file and create an approval ID with `New-LocalSpecialistApproval.ps1`.
-2. Run `Invoke-LocalSpecialist.ps1` with that ID and the same task, role, workspace, and assignment file.
+1. Draft an assignment with `New-LocalSpecialistAssignment.ps1`. Review its scope and evidence, then issue an approval with `New-LocalSpecialistApproval.ps1`.
+2. Run `Invoke-LocalSpecialist.ps1` with the approval ID and matching task, role, workspace, and assignment file. To dispatch from Hermes, open `hermes chat --toolsets local-specialist` and give it the approval ID and generated assignment filename.
 3. Run `Get-LocalSpecialistAttempts.ps1 -Workspace <path>` to find attempts awaiting verification or reconciliation. Add `-TaskId <id>` to narrow the list.
 4. Inspect an attempt with `Review-LocalSpecialistAttempt.ps1`. Record `-Decision Verified` or `NeedsWork` with `-Notes`.
-5. Link a verified attempt by passing `-ReviewedApprovalId` and, when needed, `-ReviewedAttempt` to `Project-Memory.ps1 -Action Checkpoint`.
+5. Link a verified attempt by passing `-ReviewedApprovalId` and, when needed, `-ReviewedAttempt` to `Project-Memory.ps1 -Action Checkpoint`. Use `-Action Close` with the verified approval and closure notes to archive the task.
 
 Approval and attempt evidence stays under the local Hermes home. The specialist command sends the approved text to the local model and supplies the selected role's instructions.
 

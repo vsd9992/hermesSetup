@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$Workspace,
     [ValidatePattern('^T-[A-Za-z0-9]+$')][string]$TaskId,
-    [switch]$IncludeVerified
+    [switch]$IncludeVerified,
+    [switch]$IncludeReconciled
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,12 +36,14 @@ foreach ($approval in (Get-ChildItem -LiteralPath $root -Directory | Sort-Object
             $problem = $_.Exception.Message
         }
         if ($status -eq 'verified' -and !$IncludeVerified) { continue }
+        if ($status -eq 'reconciled_no_result' -and !$IncludeReconciled) { continue }
         [pscustomobject]@{
             TaskId = $receipt.task_id
             Role = $receipt.role
             Status = $status
             ApprovalId = $approval.Name
             Attempt = $attempt
+            StartedAt = $receipt.started_at
             Problem = $problem
         }
     }

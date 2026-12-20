@@ -1,20 +1,19 @@
 # Phase 5 — Context management specification
 
 Date: 2026-12-09  
-Status: Approved — Option B (native context management, deterministic budget enforcement and memory-based session transitions).  
-Authority: [ARCHITECTURE.md](ARCHITECTURE.md), [MEMORY-SPECIFICATION.md](MEMORY-SPECIFICATION.md), [PROFILE-SPECIFICATION.md](PROFILE-SPECIFICATION.md), [SKILL-SPECIFICATION.md](SKILL-SPECIFICATION.md), [DELEGATION-SPECIFICATION.md](DELEGATION-SPECIFICATION.md). This document governs context policy. Runtime implementation and installed-version validation remain pending.
+Status: Implemented for the local rollout. See [Phase 6 closeout](PHASE-6.md) for the runtime configuration and [Phase 7 checks](#10-operational-metrics-and-validation).
+Authority: [ARCHITECTURE.md](ARCHITECTURE.md) and the owner-approved Phase 6 context policy.
 
 ## 1. Purpose and limits
 
 Project size, conversation length and active working context must remain independent. Optimize for reliable local Qwen3.5-2B management, selective retrieval, minimal unnecessary online tokens, and recovery without dependence on a continuous chat.
 
 - Normal local server capacity: 131,072 tokens (128K).
-- Normal manager working ceiling: 65,536 tokens (64K), including formatted input and reserved output/reasoning.
+- Manager capacity follows the active llama.cpp context. Use 64K as a workflow review point for formatted input and reserved output/reasoning.
 - Routine target: about 16–32K tokens, not an obligation to fill the budget.
-- At approximately 32–48K, proactively reduce context; at approximately 48K begin checkpoint/compaction or transition; do not knowingly exceed the 64K working ceiling.
-- The remaining server capacity is technical safety headroom, not routine working space. The 256K launcher option remains experimental.
-- The 64K ceiling is an operational design choice, not a proven hallucination threshold.
-- Online specialists have independent model-appropriate context budgets and authorization/usage limits; the manager's 64K ceiling does not automatically apply to them.
+- At approximately 32–48K, proactively remove stale context. At approximately 48K, consider a checkpoint, manual compaction, or handoff.
+- The launcher also offers an experimental 256K window. A normal 128K session can use available space beyond 64K when the task warrants it.
+- Future online specialists will have model-appropriate budgets and explicit authorization limits.
 
 ## 2. Illustrative routine budget
 
@@ -34,11 +33,7 @@ Flexible allocations, not individually enforced quotas or measured usage. Includ
 
 The manager must not be responsible for estimating its own token usage by intuition. Prefer native Hermes accounting for observation and native compression/pruning. Investigate llama.cpp tokenizer and chat-template support to measure actual serialized input including tool schemas and special tokens; confirm against observed server accounting. Raw file tokens or character counts alone do not measure the formatted model request.
 
-Admission invariant for normal manager inference:
-
-    projected_formatted_input_tokens + reserved_output_tokens <= 65536
-
-Account for generated reasoning/tool calls as appropriate to the actual model/runtime. If exact preflight accounting is unavailable, use a conservative estimate and safety margin validated against actual usage; do not label it exact. Bound oversized inputs before model admission, and re-evaluate after tool output, new user input, context injection or compression. If the request cannot fit safely, split the work, checkpoint and compact or transition; stop/report rather than knowingly exceed the ceiling. A native compression threshold alone is not a hard cap. Verify enforcement covers applicable local auxiliary calls as well as normal manager calls. Do not claim an enforced invariant until request-level behavior is tested.
+Use the active runtime window when sizing formatted prompts and reserving output. Phase 7 will measure accounting accuracy and behavior near that limit. Keep the 64K review point advisory. If a request approaches the runtime limit, split the work, checkpoint and compact, or move to a fresh session.
 
 ## 4. Reduction sequence
 
@@ -58,7 +53,7 @@ Keep large artifacts in workspace or approved runtime evidence storage. Return r
 | Setting | Proposed starting value |
 | --- | ---: |
 | Server model context | 131,072 tokens |
-| Working ceiling | 65,536 tokens |
+| Workflow review point | 65,536 tokens |
 | Compression trigger | 48,000 tokens |
 | Proactive pruning trigger | 24,000 tokens |
 | Normal output/reasoning reserve | 4,096 tokens |
@@ -68,7 +63,7 @@ Keep large artifacts in workspace or approved runtime evidence storage. Return r
 | Specialist summary target | 1,000 tokens |
 | Compression tail | Lean |
 
-These are approved design starting targets, not validated native YAML keys or immutable runtime values. Verify installed Hermes and llama.cpp support, threshold semantics, ordering, token accounting and actual performance before configuring. Reconcile token-based triggers with the 128K server window; use deterministic wrappers only for verified gaps. Allow task-appropriate output reservation rather than assume 4,096 is always sufficient. Tune against actual measurements without silently changing the approved 64K ceiling. Keep byte/character targets distinct from token limits.
+These are approved design starting targets, not validated native YAML keys or immutable runtime values. Verify installed Hermes and llama.cpp support, threshold semantics, ordering, token accounting and actual performance before configuring. Reconcile token-based triggers with the 128K server window; use deterministic wrappers only for verified gaps. Allow task-appropriate output reservation rather than assume 4,096 is always sufficient. Tune against actual measurements while preserving access to the configured runtime window. Keep byte/character targets distinct from token limits.
 
 ## 6. Compression and persistent memory
 
@@ -110,7 +105,7 @@ Before transition persist current state, task IDs, valid authorization reference
 
 Measure initial context, peak manager context, tokens per completed task, compression frequency, online token usage where available, post-compression errors, recovery accuracy and local inference latency. These are bounded operational evidence, not a third AI memory system. Avoid logging private prompts or secrets unnecessarily.
 
-Before implementation acceptance:
+During Phase 7 validation:
 - Measure actual formatted request usage and compare native accounting/tokenizer estimates against observed runtime behavior.
 - Exercise realistic 16/32/48/64K manager workloads and large tool results; verify the admission invariant, output reserve, threshold behavior and safe handling of oversized inputs.
 - Demonstrate selective retrieval and role-scoped skills/tools on representative large projects; quantify permanent overhead and summary/result size.
@@ -119,4 +114,4 @@ Before implementation acceptance:
 - Test competing local clients, background operation scheduling and concurrent authorized online specialists without assuming local parallel generation.
 - Verify external provider context/usage monitoring and that no auxiliary online operation bypasses authorization.
 
-Phase 5 design approved. Actual configuration, wrappers, runtime enforcement and benchmarks remain pending. All five conceptual planning phases are complete. Before implementation, perform the recommended consolidated specification review for contradictions, missing boundaries, unnecessary complexity and implementation dependencies. Phase 6 is implementation, followed by Phase 7 validation and optimization. No runtime code/configuration or inference concurrency changes are made by this document.
+The local configuration keeps automatic compaction disabled and requires a local evidence snapshot before manual compaction. Use `hermes handoff` to save durable project progress before a fresh session. See [Phase 6 closeout](PHASE-6.md) for verification and deferred online work.

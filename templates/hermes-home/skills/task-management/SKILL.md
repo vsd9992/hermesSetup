@@ -39,3 +39,5 @@ Attribute evidence accurately. An owner's report can be recorded as owner-report
 For a new durable task draft, include the objective, scope, acceptance criterion and relevant dependencies. For a simple status question, give just the current status and next action.
 
 The installed manager drafts these updates. Save them through the checkpoint command described by the project-memory skill. Keep dependency and acceptance details in the objective or progress text until the project defines structured fields.
+
+When the owner confirms closure and has verified the specialist result against the acceptance criterion, provide a concise closure note. The owner can run `Project-Memory.ps1 -Action Close -ProjectPath <path> -TaskId <id> -ReviewedApprovalId <approval-id> -ClosureNotes <text>` to archive the task with its original ID. A verified review of a partial result alone does not complete the task.
